@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>AeroDeliver D10 - Drone Delivery Management System</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; background: #f1f5f9; color: #1e293b; display: flex; min-height: 100vh; }
+  .sidebar { width: 240px; background: #0f172a; color: #fff; padding: 20px 14px; display: flex; flex-direction: column; justify-content: space-between; }
+  .brand { font-size: 18px; font-weight: 700; margin-bottom: 4px; color: #fff; }
+  .sub-brand { font-size: 12px; color: #94a3b8; margin-bottom: 24px; }
+  .nav-btn { width: 100%; text-align: left; background: transparent; color: #cbd5e1; border: none; padding: 11px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .nav-btn:hover { background: #1e293b; }
+  .nav-btn.active { background: #2563eb; color: #fff; }
+  .mode-switch { border-top: 1px solid #1e293b; padding-top: 14px; }
+  .mode-switch button { width: 100%; padding: 9px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; font-weight: 600; }
+  .main { flex: 1; padding: 24px 28px; overflow-y: auto; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .card { background: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.07); margin-bottom: 18px; }
+  .stat-label { font-size: 13px; color: #64748b; }
+  .stat-val { font-size: 26px; font-weight: 700; margin-top: 4px; color: #0f172a; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 11px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+  th { background: #f8fafc; color: #475569; font-weight: 600; }
+  .badge { padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; display: inline-block; }
+  .Tersedia, .Terkirim, .Selesai { background: #dcfce7; color: #166534; }
+  .Sibuk, .Ditugaskan, .Express { background: #dbeafe; color: #1e40af; }
+  .Bermasalah, .Gagal { background: #fee2e2; color: #991b1b; }
+  .Menunggu, .Reguler { background: #f1f5f9; color: #475569; }
+  input, select { padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+  .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .btn { background: #2563eb; color: #fff; border: none; padding: 9px 15px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+  .btn:hover { background: #1d4ed8; }
+  .btn-warn { background: #dc2626; }
+  .btn-warn:hover { background: #b91c1c; }
+  .btn-sec { background: #475569; }
+  .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; display: none; font-weight: 500; font-size: 14px; }
+  .alert.ok { background: #dcfce7; color: #166534; display: block; }
+  .alert.err { background: #fee2e2; color: #991b1b; display: block; }
+  .log-box { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; font-family: monospace; font-size: 13px; max-height: 180px; overflow-y: auto; line-height: 1.6; }
+  .est-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-top: 14px; font-size: 14px; }
+</style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div>
+      <div class="brand">AeroDeliver D10</div>
+      <div class="sub-brand" id="roleLabel">Operator Console</div>
+      <div id="menuOp">
+        <button class="nav-btn active" onclick="showTab('op-dash', this)">Dashboard Operator</button>
+        <button class="nav-btn" onclick="showTab('op-drone', this)">Kelola Data Drone</button>
+        <button class="nav-btn" onclick="showTab('op-sim', this)">Penugasan &amp; Simulasi</button>
+      </div>
+      <div id="menuPlg" style="display:none;">
+        <button class="nav-btn active" onclick="showTab('plg-buat', this)">Buat Permintaan</button>
+        <button class="nav-btn" onclick="showTab('plg-lacak', this)">Lacak Status Paket</button>
+      </div>
+    </div>
+    <div class="mode-switch">
+      <button onclick="toggleRole()" id="btnSwitchRole">Ganti ke Mode Pelanggan</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div id="alertBox" class="alert"></div>
+
+    <!-- OPERATOR: DASHBOARD -->
+    <section id="op-dash" class="tab-sec">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0;">Dashboard Operator</h2>
+          <small style="color:#64748b;">Ringkasan armada, antrean paket, dan log aktivitas sistem</small>
+        </div>
+        <button class="btn" onclick="tugaskanDrone()">Buka Penugasan Otomatis (FR-05)</button>
+      </div>
+      <div class="grid-4" id="statsGrid"></div>
+      <div class="card">
+        <h3 style="margin-top:0;">Antrean Paket Prioritas (BR-08)</h3>
+        <table>
+          <thead><tr><th>ID Paket</th><th>Pengirim</th><th>Penerima</th><th>Tujuan</th><th>Berat</th><th>Jarak</th><th>Prioritas</th><th>Status</th></tr></thead>
+          <tbody id="tblAntreanDash"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Log Aktivitas Sistem</h3>
+        <div class="log-box" id="logBox"></div>
+      </div>
+    </section>
+
+    <!-- OPERATOR: KELOLA DRONE -->
+    <section id="op-drone" class="tab-sec" style="display:none;">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0;">Kelola Data Drone</h2>
+          <small style="color:#64748b;">Tambah, hapus, isi ulang baterai (BR-10), dan pulihkan armada</small>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Tambah Drone Baru (FR-01)</h3>
+        <form class="form-row" onsubmit="tambahDrone(event)">
+          <input id="dId" placeholder="ID Drone (mis. D-005)" required>
+          <select id="dJenis">
+            <option value="StandardDrone">StandardDrone (5 kg, 2%/km)</option>
+            <option value="HeavyCargoDrone">HeavyCargoDrone (20 kg, 3%/km)</option>
+          </select>
+          <input id="dBat" type="number" value="100" step="1" style="width:110px;" required>
+          <button class="btn" type="submit">+ Simpan Drone</button>
+        </form>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>ID Drone</th><th>Jenis</th><th>Kapasitas</th><th>Konsumsi</th><th>Level Baterai</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody id="tblDrone"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- OPERATOR: PENUGASAN & SIMULASI -->
+    <section id="op-sim" class="tab-sec" style="display:none;">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0;">Penugasan &amp; Simulasi Penerbangan</h2>
+          <small style="color:#64748b;">Jalankan simulasi penerbangan normal atau pengujian gangguan (BR-06)</small>
+        </div>
+        <button class="btn" onclick="tugaskanDrone()">Tugaskan Paket Berikutnya</button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>ID Pengiriman</th><th>Paket</th><th>Tujuan</th><th>Drone</th><th>Status</th><th>Gangguan</th><th>Simulasi</th></tr></thead>
+          <tbody id="tblPengiriman"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PELANGGAN: BUAT PERMINTAAN -->
+    <section id="plg-buat" class="tab-sec" style="display:none;">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0;">Buat Permintaan Pengiriman</h2>
+          <small style="color:#64748b;">Lengkapi detail paket untuk dijadwalkan otomatis ke armada drone terbaik</small>
+        </div>
+      </div>
+      <div class="card">
+        <form onsubmit="buatPaket(event)">
+          <div class="form-row" style="margin-bottom:12px;">
+            <input id="pNama" placeholder="Nama Pengirim" style="flex:1;" required>
+            <input id="pTelp" placeholder="No. Telepon Pengirim" style="width:200px;" required>
+          </div>
+          <div class="form-row" style="margin-bottom:12px;">
+            <input id="pNamaPenerima" placeholder="Nama Penerima" style="flex:1;" required>
+            <input id="pTelpPenerima" placeholder="No. Telepon Penerima" style="width:200px;" required>
+          </div>
+          <div class="form-row" style="margin-bottom:12px;">
+            <input id="pTujuan" placeholder="Alamat Tujuan Pengiriman" style="flex:2;" required>
+            <input id="pBerat" type="number" step="0.1" placeholder="Berat (kg)" oninput="updateEstimasi()" style="width:130px;" required>
+            <input id="pJarak" type="number" step="0.1" placeholder="Jarak (km)" oninput="updateEstimasi()" style="width:130px;" required>
+            <select id="pPrioritas">
+              <option value="Express">Express</option>
+              <option value="Reguler">Reguler</option>
+            </select>
+          </div>
+          <button class="btn" type="submit">Kirim Permintaan Paket</button>
+        </form>
+        <div class="est-box" id="estBox">Masukkan berat dan jarak paket untuk melihat rekomendasi drone dan estimasi kebutuhan baterai (BR-04).</div>
+      </div>
+    </section>
+
+    <!-- PELANGGAN: LACAK STATUS -->
+    <section id="plg-lacak" class="tab-sec" style="display:none;">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0;">Lacak Status &amp; Riwayat Paket</h2>
+          <small style="color:#64748b;">Pantau status pengiriman secara real-time (FR-10)</small>
+        </div>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>ID Paket</th><th>Pengirim</th><th>Penerima</th><th>Tujuan</th><th>Berat</th><th>Jarak</th><th>Prioritas</th><th>Status</th></tr></thead>
+          <tbody id="tblSemuaPaket"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+<script>
+let isOperator = true;
+
+function toggleRole() {
+  isOperator = !isOperator;
+  document.getElementById('menuOp').style.display = isOperator ? 'block' : 'none';
+  document.getElementById('menuPlg').style.display = isOperator ? 'none' : 'block';
+  document.getElementById('roleLabel').textContent = isOperator ? 'Operator Console' : 'Portal Pelanggan';
+  document.getElementById('btnSwitchRole').textContent = isOperator ? 'Ganti ke Mode Pelanggan' : 'Ganti ke Mode Operator';
+  const firstBtn = document.querySelector(isOperator ? '#menuOp .nav-btn' : '#menuPlg .nav-btn');
+  showTab(isOperator ? 'op-dash' : 'plg-buat', firstBtn);
+}
+
+function showTab(id, btn) {
+  document.querySelectorAll('.tab-sec').forEach(s => s.style.display = 'none');
+  document.getElementById(id).style.display = 'block';
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+}
+
+function showAlert(ok, msg) {
+  const el = document.getElementById('alertBox');
+  el.className = 'alert ' + (ok ? 'ok' : 'err');
+  el.textContent = msg;
+}
+
+function updateEstimasi() {
+  const b = parseFloat(document.getElementById('pBerat').value) || 0;
+  const j = parseFloat(document.getElementById('pJarak').value) || 0;
+  const box = document.getElementById('estBox');
+  if (b <= 0 || j <= 0) return;
+  if (b > 20) {
+    box.innerHTML = '<strong>Peringatan:</strong> Berat melebihi kapasitas maksimal HeavyCargoDrone (20 kg).';
+    return;
+  }
+  const jenis = b <= 5 ? 'StandardDrone (Maks 5 kg)' : 'HeavyCargoDrone (Maks 20 kg)';
+  const k = b <= 5 ? 2 : 3;
+  const butuh = (2 * k * j + 10).toFixed(1);
+  box.innerHTML = `<strong>Ringkasan Estimasi:</strong> Rekomendasi Armada: <b>${jenis}</b> | Kebutuhan Daya Pergi-Pulang + Cadangan 10%: <b>${butuh}%</b>`;
+}
+
+async function postForm(url, data) {
+  const res = await fetch(url, { method: 'POST', body: new URLSearchParams(data) });
+  const json = await res.json();
+  showAlert(json.ok, json.pesan);
+  loadState();
+}
+
+function tambahDrone(e) {
+  e.preventDefault();
+  postForm('/api/drone/tambah', {
+    id: document.getElementById('dId').value,
+    jenis: document.getElementById('dJenis').value,
+    baterai: document.getElementById('dBat').value
+  });
+  e.target.reset();
+}
+
+function aksiDrone(aksi, id) { postForm('/api/drone/aksi', { aksi, id }); }
+function tugaskanDrone() { postForm('/api/pengiriman/tugaskan', {}); }
+function simulasi(id, rusak) { postForm('/api/pengiriman/simulasi', { id, rusak }); }
+
+function buatPaket(e) {
+  e.preventDefault();
+  postForm('/api/paket/buat', {
+    nama: document.getElementById('pNama').value,
+    telp: document.getElementById('pTelp').value,
+    namaPenerima: document.getElementById('pNamaPenerima').value,
+    telpPenerima: document.getElementById('pTelpPenerima').value,
+    tujuan: document.getElementById('pTujuan').value,
+    berat: document.getElementById('pBerat').value,
+    jarak: document.getElementById('pJarak').value,
+    prioritas: document.getElementById('pPrioritas').value
+  });
+  e.target.reset();
+}
+
+async function loadState() {
+  const res = await fetch('/api/state');
+  const s = await res.json();
+  const tersedia = s.drones.filter(d => d.status === 'Tersedia').length;
+  const sibuk = s.drones.filter(d => d.status === 'Sibuk').length;
+  const bermasalah = s.drones.filter(d => d.status === 'Bermasalah').length;
+
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="card"><div class="stat-label">Total Armada</div><div class="stat-val">${s.drones.length}</div></div>
+    <div class="card"><div class="stat-label">Drone Tersedia</div><div class="stat-val">${tersedia}</div></div>
+    <div class="card"><div class="stat-label">Sedang Bertugas</div><div class="stat-val">${sibuk}</div></div>
+    <div class="card"><div class="stat-label">Bermasalah</div><div class="stat-val">${bermasalah}</div></div>
+  `;
+
+  document.getElementById('tblDrone').innerHTML = s.drones.map(d => `
+    <tr>
+      <td><strong>${d.id}</strong></td><td>${d.jenis}</td><td>${d.kapasitas} kg</td><td>${d.konsumsi}%/km</td>
+      <td>${d.baterai}%</td><td><span class="badge ${d.status}">${d.status}</span></td>
+      <td>
+        <button class="btn" onclick="aksiDrone('isiUlang','${d.id}')">Isi Ulang</button>
+        ${d.status === 'Bermasalah' ? `<button class="btn btn-sec" onclick="aksiDrone('pulihkan','${d.id}')">Pulihkan</button>` : ''}
+        <button class="btn btn-warn" onclick="aksiDrone('hapus','${d.id}')">Hapus</button>
+      </td>
+    </tr>
+  `).join('');
+
+  document.getElementById('tblAntreanDash').innerHTML = s.antrean.map(p => `
+    <tr>
+      <td><strong>${p.id}</strong></td>
+      <td>${p.pemesan}</td>
+      <td>${p.penerima}<br><small style="color:#64748b;">${p.telpPenerima}</small></td>
+      <td>${p.tujuan}</td>
+      <td>${p.berat} kg</td>
+      <td>${p.jarak} km</td>
+      <td><span class="badge ${p.prioritas}">${p.prioritas}</span></td>
+      <td><span class="badge ${p.status}">${p.status}</span></td>
+    </tr>
+  `).join('');
+
+  document.getElementById('tblPengiriman').innerHTML = s.pengiriman.map(pg => `
+    <tr>
+      <td><strong>${pg.id}</strong></td><td>${pg.idPaket} (${pg.berat} kg, ${pg.jarak} km)</td><td>${pg.tujuan}</td>
+      <td>${pg.idDrone}</td><td><span class="badge ${pg.status}">${pg.status}</span></td><td>${pg.gangguan}</td>
+      <td>
+        ${pg.status === 'Ditugaskan' ? `
+          <button class="btn" onclick="simulasi('${pg.id}', false)">Simulasi Normal</button>
+          <button class="btn btn-warn" onclick="simulasi('${pg.id}', true)">Simulasi Gangguan</button>
+        ` : '-'}
+      </td>
+    </tr>
+  `).join('');
+
+  document.getElementById('tblSemuaPaket').innerHTML = s.semuaPaket.map(p => `
+    <tr>
+      <td><strong>${p.id}</strong></td>
+      <td>${p.pemesan}</td>
+      <td>${p.penerima}<br><small style="color:#64748b;">${p.telpPenerima}</small></td>
+      <td>${p.tujuan}</td>
+      <td>${p.berat} kg</td>
+      <td>${p.jarak} km</td>
+      <td><span class="badge ${p.prioritas}">${p.prioritas}</span></td>
+      <td><span class="badge ${p.status}">${p.status}</span></td>
+    </tr>
+  `).join('');
+
+  document.getElementById('logBox').innerHTML = s.logs.map(l => `<div>${l}</div>`).join('');
+}
+
+loadState();
+</script>
+</body>
+</html>

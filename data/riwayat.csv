@@ -1,0 +1,4 @@
+idPengiriman,idPaket,pemesan,idDrone,statusPengiriman,waktuMulai,waktuSelesai,jumlahGangguan
+PGR-201,PKT-101,Rama,D-003,Selesai,2026-12-06T08:27,2026-12-06T08:27,0
+PGR-202,PKT-102,Rama,D-004,Gagal,2026-12-06T08:28,2026-12-06T08:28,2
+PGR-203,PKT-102,Rama,D-003,Selesai,2026-12-06T08:29,2026-12-06T08:29,0

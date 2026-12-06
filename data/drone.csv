@@ -1,0 +1,5 @@
+id,jenis,levelBaterai,status
+D-001,StandardDrone,100.0,Tersedia
+D-002,StandardDrone,100.0,Tersedia
+D-003,HeavyCargoDrone,100.0,Tersedia
+D-004,HeavyCargoDrone,100.0,Tersedia
