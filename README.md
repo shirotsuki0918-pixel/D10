@@ -23,6 +23,6 @@ Aplikasi simulasi manajemen pengiriman paket berbasis drone yang dikembangkan me
    javac -d out src/drone/exception/*.java src/drone/model/*.java src/drone/service/*.java src/drone/web/*.java src/drone/app/*.java
 
 3. Jalankan server aplikasi:
-  java -cp out drone.app.MainApp
+  ``java -cp out drone.app.MainApp``
 
 4. Buka browser dan akses http://localhost:8080.
